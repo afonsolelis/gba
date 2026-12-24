@@ -615,6 +615,35 @@ async function play(file, version) {
     }
   }
 
+  // ---- telas do DS: lado a lado (bom com o aparelho deitado) ou uma em cima da outra (em pé).
+  // A escolha vale para todos os jogos de DS e fica no navegador; sem escolha, segue a
+  // posição do aparelho ao abrir o jogo.
+  const DS_LAYOUT_KEY = 'gba-ds-layout';
+  const layoutBtn = $('#layout');
+  let dsLayout = 'left/right';
+  try {
+    dsLayout = localStorage.getItem(DS_LAYOUT_KEY)
+      || (matchMedia('(orientation: portrait)').matches ? 'top/bottom' : 'left/right');
+  } catch { /* sem storage */ }
+  const setDsLayout = (v) => {
+    dsLayout = v;
+    const side = v === 'left/right';
+    layoutBtn.classList.toggle('side', side);
+    layoutBtn.title = side ? 'Telas lado a lado (toque para empilhar)' : 'Telas empilhadas (toque para pôr lado a lado)';
+    const emu = window.EJS_emulator;
+    if (emu?.gameManager && emu.getSettingValue('desmume_screens_layout') !== v) {
+      emu.changeSettingOption('desmume_screens_layout', v);
+    }
+  };
+  if (ext === 'nds') {
+    layoutBtn.hidden = false;
+    setDsLayout(dsLayout);
+    layoutBtn.onclick = () => {
+      setDsLayout(dsLayout === 'left/right' ? 'top/bottom' : 'left/right');
+      try { localStorage.setItem(DS_LAYOUT_KEY, dsLayout); } catch { /* sem storage */ }
+    };
+  }
+
   // ---- EmulatorJS
   Object.assign(window, {
     EJS_player: '#game',
@@ -622,9 +651,8 @@ async function play(file, version) {
     // quadro (o multiplicador de EXP depende disso). Não trocar de núcleo com save existente:
     // o formato do save de um não é garantido no outro.
     EJS_core: isN64(ext) ? 'n64' : ext === 'nds' ? 'desmume2015' : ext === 'gba' ? 'gba' : 'gb',
-    // DS: as duas telas lado a lado (o padrão é uma em cima da outra). Dá para trocar em
-    // Ajustes → Backend Core Options → "desmume screens layout"; a escolha fica no navegador.
-    EJS_defaultOptions: ext === 'nds' ? { desmume_screens_layout: 'left/right' } : {},
+    // DS: telas lado a lado ou empilhadas, conforme o botão da barra (ver "telas do DS" abaixo).
+    EJS_defaultOptions: ext === 'nds' ? { desmume_screens_layout: dsLayout } : {},
     EJS_cheats: cheats,
     EJS_gameUrl: URL.createObjectURL(rom),
     EJS_gameName: id,
@@ -691,6 +719,7 @@ async function play(file, version) {
       // Sempre abre em 1x (o EmulatorJS lembraria o fast-forward da última vez).
       setSpeed(1);
       speedBtn.disabled = false;
+      if (ext === 'nds') { setDsLayout(dsLayout); layoutBtn.disabled = false; }
     },
     // Savestate: vai para o lake junto com o print da tela (vira a capa na biblioteca).
     EJS_onSaveState: async ({ screenshot, state }) => {
