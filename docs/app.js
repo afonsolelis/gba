@@ -714,6 +714,10 @@ async function play(file, version) {
         for (const k of [24, 25, 26]) ctl[k] = {};
         window.EJS_emulator.saveSettings();
       }
+      // A tradução pt-BR troca L/R por "ESQ"/"DIR", que não cabem nos botões do gamepad virtual.
+      for (const [c, t] of [['b_l', 'L'], ['b_r', 'R']]) {
+        for (const b of document.querySelectorAll(`#game .ejs_virtualGamepad_button.${c}`)) b.textContent = t;
+      }
       started = true;
       setInterval(pushSave, SAVE_EVERY_MS);
       // Sempre abre em 1x (o EmulatorJS lembraria o fast-forward da última vez).
